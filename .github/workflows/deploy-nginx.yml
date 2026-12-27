@@ -1,0 +1,47 @@
+name: Deploy index.html to NGINX (OIDC)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - ".github/workflows/deploy-nginx.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy index.html to vm-web
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            set -euo pipefail
+            B64_HTML=$(base64 -w0 index.html)
+
+            az vm run-command invoke \
+              --resource-group "hello-world-website" \
+              --name "vm-web" \
+              --command-id RunShellScript \
+              --scripts "
+                set -e
+                echo '${B64_HTML}' | base64 -d > /tmp/index.html.new
+                install -m 0644 -o root -g root /tmp/index.html.new /var/www/html/index.html
+                rm -f /tmp/index.html.new
+                nginx -t
+                systemctl reload nginx
+              "
