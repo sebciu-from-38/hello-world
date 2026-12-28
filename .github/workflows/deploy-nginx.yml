@@ -7,6 +7,7 @@ on:
     paths:
       - "index.html"
       - ".github/workflows/deploy-nginx.yml"
+  workflow_dispatch:
 
 permissions:
   id-token: write
@@ -18,6 +19,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Azure login (OIDC)
         uses: azure/login@v2
@@ -39,7 +42,7 @@ jobs:
               --command-id RunShellScript \
               --scripts "
                 set -e
-                echo '${B64_HTML}' | base64 -d > /tmp/index.html.new
+                printf '%s' '${B64_HTML}' | base64 -d > /tmp/index.html.new
                 install -m 0644 -o root -g root /tmp/index.html.new /var/www/html/index.html
                 rm -f /tmp/index.html.new
                 nginx -t
